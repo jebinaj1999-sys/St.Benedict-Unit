@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="ml">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1e40af">
+  <title>സമുദായ ഫണ്ട് മാനേജർ</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon.png">
+  <link rel="apple-touch-icon" href="./icon.png">
+  <style>
+    :root {
+      --primary: #1e40af;
+      --primary-light: #dbeafe;
+      --green: #15803d;
+      --green-bg: #dcfce7;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --input-bg: #ffffff;
+      --input-border: #cbd5e1;
+      --secondary-bg: #e2e8f0;
+      --hover-bg: #f8fafc;
+      --badge-inactive-bg: #e2e8f0;
+      --badge-inactive-text: #475569;
+      --nav-bg: #ffffff;
+      --tally-border: #64748b;
+      --tally-head-bg: #e2e8f0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --primary: #3b82f6;
+        --primary-light: #1e3a8a;
+        --green: #4ade80;
+        --green-bg: #14532d;
+        --red: #f87171;
+        --red-bg: #7f1d1d;
+        --amber: #fbbf24;
+        --amber-bg: #78350f;
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --input-bg: #0f172a;
+        --input-border: #475569;
+        --secondary-bg: #334155;
+        --hover-bg: #334155;
+        --badge-inactive-bg: #334155;
+        --badge-inactive-text: #cbd5e1;
+        --nav-bg: #1e293b;
+        --tally-border: #475569;
+        --tally-head-bg: #0f172a;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 85px; transition: background 0.2s, color 0.2s; }
+    
+    .offline-banner { background: var(--amber-bg); color: var(--amber); font-size: 12px; font-weight: 700; text-align: center; padding: 6px 10px; display: none; }
+    .offline-banner.show { display: block; }
+
+    /* Inline Confirm / Alert Banners */
+    .inline-notice {
+      background: var(--red-bg); color: var(--red); font-size: 12.5px; font-weight: 700;
+      padding: 10px 12px; border-radius: 10px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      border: 1px solid var(--red);
+    }
+    .inline-notice.success {
+      background: var(--green-bg); color: var(--green); border-color: var(--green);
+    }
+    .inline-notice-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .btn-mini { border: none; padding: 6px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+    .btn-mini-danger { background: #b91c1c; color: #fff; }
+    .btn-mini-cancel { background: var(--secondary-bg); color: var(--text); }
+
+    .container { max-width: 600px; margin: 0 auto; padding: 10px; }
+
+    .btn { border: none; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:active { opacity: 0.8; }
+    .btn-income { background: #15803d; color: #fff; }
+    .btn-expense { background: #b91c1c; color: #fff; }
+    .btn-secondary { background: var(--secondary-bg); color: var(--text); padding: 8px 12px; font-size: 12px; }
+
+    .fab {
+      position: fixed; right: 18px; bottom: 64px; width: 56px; height: 56px; border-radius: 50%;
+      background: var(--primary); color: #fff; border: none; font-size: 32px; font-weight: 400; line-height: 1;
+      display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      cursor: pointer; z-index: 40; transition: transform 0.15s ease;
+    }
+    .fab:active { transform: scale(0.92); }
+
+    .type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .type-btn { padding: 10px; border-radius: 10px; border: 2px solid var(--border); background: var(--input-bg); font-size: 14px; font-weight: 700; color: var(--muted); cursor: pointer; text-align: center; }
+    .type-btn.active-inc { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+    .type-btn.active-exp { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .filter-title { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .filter-full { grid-column: span 2; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    select, input { width: 100%; padding: 9px 10px; border: 1px solid var(--input-border); border-radius: 8px; font-size: 14px; background: var(--input-bg); color: var(--text); }
+    
+    .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .cat-card { background: var(--card); border-radius: 12px; padding: 12px; border: 1px solid var(--border); border-top: 4px solid var(--primary); }
+    .cat-card.c1 { border-top-color: #3b82f6; }
+    .cat-card.c2 { border-top-color: #f59e0b; }
+    .cat-card.c3 { border-top-color: #8b5cf6; }
+    .cat-card.c4 { border-top-color: #10b981; }
+    .cat-name { font-size: 14px; font-weight: 700; margin-bottom: 8px; color: var(--text); }
+    .cat-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .cat-bal { border-top: 1px dashed var(--border); padding-top: 6px; margin-top: 6px; font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; }
+    .txt-green { color: var(--green); font-weight: 600; }
+    .txt-red { color: var(--red); font-weight: 600; }
+    .txt-amber { color: var(--amber); font-weight: 600; }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; }
+    .tab { flex: 1; padding: 8px; text-align: center; background: var(--secondary-bg); color: var(--text); border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; white-space: nowrap; }
+    .tab.active { background: var(--primary); color: #fff; }
+    .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-family { font-size: 14px; font-weight: 600; }
+    .tx-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; background: var(--primary-light); color: var(--primary); margin-right: 4px; }
+    .badge-pending-sync { display: inline-block; padding: 2px 5px; border-radius: 4px; font-size: 9px; font-weight: 700; background: var(--amber-bg); color: var(--amber); margin-left: 4px; }
+    .badge-inactive { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; background: var(--badge-inactive-bg); color: var(--badge-inactive-text); margin-left: 6px; }
+    .tx-right { text-align: right; display: flex; align-items: center; gap: 6px; }
+    .tx-amt { font-size: 15px; font-weight: 700; margin-right: 2px; }
+    .icon-btn { background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px; border-radius: 6px; }
+    .icon-btn.edit:active { background: var(--primary-light); }
+    .icon-btn.del:hover, .icon-btn.del:active { color: var(--red); background: var(--red-bg); }
+
+    .family-section-title { font-size: 12px; font-weight: 700; color: var(--green); margin: 8px 0 4px; padding-bottom: 4px; border-bottom: 2px solid var(--green-bg); }
+    .family-section-title.inactive { color: var(--muted); margin-top: 16px; border-bottom-color: var(--border); }
+    .family-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; }
+    .family-row:last-child { border-bottom: none; }
+    .family-row:active { background: var(--hover-bg); }
+    .family-row.inactive-row .tx-family { color: var(--muted); }
+    .fam-left { display: flex; align-items: center; }
+    .fam-num { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 6px; background: var(--primary-light); color: var(--primary); font-size: 12px; font-weight: 700; margin-right: 10px; }
+    .family-row.inactive-row .fam-num { background: var(--badge-inactive-bg); color: var(--badge-inactive-text); }
+    .arrow-icon { color: var(--muted); font-size: 18px; font-weight: bold; }
+
+    .detail-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .back-btn { background: var(--secondary-bg); border: none; padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; }
+    .detail-name { font-size: 16px; font-weight: 700; color: var(--primary); }
+    .cat-pills { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .pill-btn { padding: 10px; border-radius: 8px; border: 1px solid var(--input-border); background: var(--input-bg); font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; text-align: center; }
+    .pill-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .due-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    .due-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+    .due-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+    .due-val { font-size: 15px; font-weight: 800; }
+    .status-pill { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; margin-top: 8px; }
+    .status-paid { background: var(--green-bg); color: var(--green); }
+    .status-pending { background: var(--red-bg); color: var(--red); }
+    .progress-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+    .progress-fill { height: 100%; background: var(--green); transition: width 0.3s; }
+
+    .pending-banner { background: var(--red-bg); color: var(--red); padding: 10px 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+    .pending-banner.all-clear { background: var(--green-bg); color: var(--green); }
+
+    /* Tally Top Summary Cards */
+    .tally-top-summary {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;
+    }
+    .tally-summary-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; text-align: center; border-top: 4px solid var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .tally-summary-card.cash { border-top-color: var(--green); }
+    .tally-summary-label { font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .tally-summary-val { font-size: 18px; font-weight: 800; color: var(--text); }
+
+    /* Tally Spreadsheet Layout (4 Columns Only) */
+    .tally-sheet-wrap { margin-bottom: 16px; }
+    .tally-sheet-table {
+      width: 100%; border-collapse: collapse; font-size: 12px;
+      background: var(--card); border: 1.5px solid var(--tally-border);
+    }
+    .tally-sheet-table th, .tally-sheet-table td {
+      border: 1px solid var(--tally-border); padding: 6px 6px; color: var(--text); line-height: 1.3;
+    }
+    .tally-month-header {
+      background: var(--tally-head-bg); font-size: 13.5px; font-weight: 800;
+      text-align: center; padding: 7px !important;
+    }
+    .tally-col-head { background: var(--tally-head-bg); font-weight: 700; text-align: center; }
+    .tally-date { width: 58px; font-size: 10.5px; color: var(--muted); text-align: center; white-space: nowrap; }
+    .tally-desc { text-align: left; }
+    .tally-num { width: 64px; text-align: right; font-weight: 600; white-space: nowrap; }
+    .tally-num-center { text-align: center; font-weight: 700; }
+    .tally-bold td { font-weight: 700; }
+
+    .close-btn { background: var(--secondary-bg); color: var(--text); border: none; width: 30px; height: 30px; border-radius: 50%; font-size: 16px; cursor: pointer; }
+    .form-group { margin-bottom: 12px; }
+
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--nav-bg); border-top: 1px solid var(--border); display: flex; z-index: 30; }
+    .nav-btn { flex: 1; padding: 12px 4px; border: none; background: none; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+    .nav-btn.active { color: var(--primary); border-top: 3px solid var(--primary); }
+
+    .loader { text-align: center; padding: 30px; color: var(--muted); font-size: 14px; }
+    .list-note { text-align: center; font-size: 11px; color: var(--muted); padding-top: 8px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="syncStatus" class="hidden"></div>
+  <div id="offlineBanner" class="offline-banner"></div>
+
+  <div class="container">
+    <!-- INLINE ALERT / MESSAGE BANNER -->
+    <div id="inlineAlertBox" class="inline-notice hidden">
+      <span id="inlineAlertText"></span>
+      <button type="button" class="btn-mini btn-mini-cancel" onclick="hideInlineAlert()">✕</button>
+    </div>
+
+    <!-- INLINE DELETE CONFIRM BANNER -->
+    <div id="inlineConfirmBox" class="inline-notice hidden">
+      <span id="inlineConfirmText">ഈ എൻട്രി നീക്കം ചെയ്യണോ?</span>
+      <div class="inline-notice-actions">
+        <button type="button" class="btn-mini btn-mini-danger" onclick="executePendingDelete()">ഉവ്വ്, നീക്കുക</button>
+        <button type="button" class="btn-mini btn-mini-cancel" onclick="cancelPendingDelete()">വേണ്ട</button>
+      </div>
+    </div>
+
+    <!-- INLINE TRANSACTION FORM -->
+    <div id="entryInlineCard" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div class="filter-title" id="modalTitle" style="margin:0;">വരവ് / ചെലവ് ചേർക്കുക</div>
+        <button type="button" class="close-btn" onclick="closeModal()">✕</button>
+      </div>
+      <div id="entryFormWrap">
+        <input type="hidden" id="editRowNumber" value="">
+        <input type="hidden" id="entryType" value="Income">
+        <div class="type-toggle">
+          <button type="button" class="type-btn active-inc" id="toggleIncomeBtn" onclick="setEntryType('Income')">+ വരവ് (Income)</button>
+          <button type="button" class="type-btn" id="toggleExpenseBtn" onclick="setEntryType('Expense')">- ചെലവ് (Expense)</button>
+        </div>
+        <div class="form-group">
+          <label>വിഭാഗം (Category)</label>
+          <select id="entryCategory" required>
+            <option value="ദശാംശം">ദശാംശം</option>
+            <option value="അമ്പ് പിരിവ്">അമ്പ് പിരിവ്</option>
+            <option value="മരണഫണ്ട്">മരണഫണ്ട്</option>
+            <option value="പലിശ പിരിവ്">പലിശ പിരിവ്</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label id="familyLabel">കുടുംബത്തിന്റെ പേര്</label>
+          <input type="text" id="entryFamily" list="familyOptions" placeholder="കുടുംബത്തിന്റെ പേര് തിരഞ്ഞെടുക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക" required>
+          <datalist id="familyOptions"></datalist>
+        </div>
+        <div class="form-group">
+          <label>തീയതി (Date)</label>
+          <input type="date" id="entryDate" required>
+        </div>
+        <div class="form-group">
+          <label>തുക (Amount ₹)</label>
+          <input type="number" id="entryAmount" min="1" step="any" placeholder="0" required>
+        </div>
+        <div class="form-group">
+          <label>കുറിപ്പ് (Remarks - നിർബന്ധമില്ല)</label>
+          <input type="text" id="entryRemarks" placeholder="ഉദാ: പള്ളിയിലേക്ക് / റീത്ത് / നേർച്ച">
+        </div>
+        <button type="button" class="btn btn-income" id="saveBtn" style="width:100%;" onclick="submitEntry()">വരവ് സേവ് ചെയ്യുക</button>
+      </div>
+    </div>
+
+    <!-- PAGE 1: TALLY (STANDALONE - SHEET4 ONLY, INLINE FORM) -->
+    <div id="pageTally">
+      <div id="tallyInlineCard" class="card hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div class="filter-title" id="tallyModalTitle" style="margin:0;">Tally വരവ് / ചെലവ് ചേർക്കുക (Sheet4)</div>
+          <button type="button" class="close-btn" onclick="closeTallyModal()">✕</button>
+        </div>
+        <input type="hidden" id="editTallyRowNumber" value="">
+        <input type="hidden" id="tallyEntryType" value="Income">
+        <div class="type-toggle">
+          <button type="button" class="type-btn active-inc" id="tallyToggleInc" onclick="setTallyEntryType('Income')">+ വരവ്</button>
+          <button type="button" class="type-btn" id="tallyToggleExp" onclick="setTallyEntryType('Expense')">- ചിലവ്</button>
+        </div>
+        <div class="form-group">
+          <label>തീയതി (Date)</label>
+          <input type="date" id="tallyEntryDate" required>
+        </div>
+        <div class="form-group">
+          <label>വിവരണം (Description)</label>
+          <input type="text" id="tallyEntryDesc" placeholder="ഉദാ: ശതാംശം വരവ് / ബാങ്കിൽ നിക്ഷേപിച്ചത് / റീത്ത്" required>
+        </div>
+        <div class="form-group">
+          <label>തുക (Amount ₹)</label>
+          <input type="number" id="tallyEntryAmount" min="1" step="any" placeholder="0" required>
+        </div>
+        <button type="button" class="btn btn-income" id="tallySaveBtn" style="width:100%;" onclick="submitTallyEntry()">Tally വരവ് സേവ് ചെയ്യുക</button>
+      </div>
+
+      <!-- ALWAYS VISIBLE BANK & CASH BALANCE -->
+      <div class="tally-top-summary" id="tallyTopSummary">
+        <div class="tally-summary-card">
+          <div class="tally-summary-label">ബാങ്ക് ബാലൻസ്</div>
+          <div class="tally-summary-val" id="tallyTotalBank">₹0</div>
+        </div>
+        <div class="tally-summary-card cash">
+          <div class="tally-summary-label">കയ്യിലിരിക്കുന്നത്</div>
+          <div class="tally-summary-val" id="tallyTotalCash">₹0</div>
+        </div>
+      </div>
+
+      <!-- MONTH SELECTOR -->
+      <div class="card" style="padding:10px; margin-bottom:10px;">
+        <label for="tallyMonthSelect" style="margin-bottom:5px;">മാസം തിരഞ്ഞെടുക്കുക</label>
+        <select id="tallyMonthSelect" onchange="onTallyMonthChange(this.value)">
+          <option value="">ലോഡ് ചെയ്യുന്നു...</option>
+        </select>
+      </div>
+
+      <div id="tallyContainer"><div class="loader">Tally ഡാറ്റ ലോഡ് ചെയ്യുന്നു...</div></div>
+    </div>
+
+    <!-- PAGE 2: BALANCE -->
+    <div id="pageBalance" class="hidden">
+      <div class="card">
+        <div class="filter-title">തീയതി അനുസരിച്ച് തിരയുക (Date Filter)</div>
+        <div class="filter-grid">
+          <div>
+            <label>തീയതി മുതൽ (From)</label>
+            <input type="date" id="fromDate" onchange="renderDashboard()">
+          </div>
+          <div>
+            <label>തീയതി വരെ (To)</label>
+            <input type="date" id="toDate" onchange="renderDashboard()">
+          </div>
+          <div class="filter-full">
+            <button type="button" class="btn btn-secondary" style="width:100%;" onclick="resetFilters()">ഫിൽട്ടർ ഒഴിവാക്കുക (Show All)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cat-grid" id="categoryGrid"></div>
+
+      <div class="card">
+        <div class="filter-title" id="txListTitle">വരവ് - ചെലവ് വിവരങ്ങൾ (<span id="txCount">0</span>)</div>
+        <div class="tabs">
+          <button type="button" class="tab active" onclick="setTxTab('ALL', this)">എല്ലാം</button>
+          <button type="button" class="tab" onclick="setTxTab('Income', this)">വരവുകൾ</button>
+          <button type="button" class="tab" onclick="setTxTab('Expense', this)">ചെലവുകൾ</button>
+        </div>
+        <div id="txList"><div class="loader">ഡാറ്റ ലോഡ് ചെയ്യുന്നു...</div></div>
+      </div>
+    </div>
+
+    <!-- PAGE 3: FAMILIES LIST -->
+    <div id="pageFamilies" class="hidden">
+      <div class="card">
+        <div class="filter-title">കുടുംബങ്ങളുടെ പട്ടിക (ആകെ: <span id="totalFamiliesCount">33</span>)</div>
+        <input type="text" id="familySearch" placeholder="കുടുംബത്തിന്റെ പേര് തിരയുക..." onkeyup="renderFamilies()" style="margin-bottom:8px;">
+        <div id="familyList"></div>
+      </div>
+    </div>
+
+    <!-- PAGE 4: FAMILY DETAIL VIEW -->
+    <div id="pageFamilyDetail" class="hidden">
+      <div class="card">
+        <div class="detail-header">
+          <button type="button" class="back-btn" onclick="backToFamilies()">← മടങ്ങുക</button>
+          <div class="detail-name" id="detailFamilyName">കുടുംബത്തിന്റെ പേര്</div>
+        </div>
+
+        <div class="cat-pills" id="detailCategoryPills">
+          <button type="button" class="pill-btn active" onclick="selectDetailCategory('ദശാംശം', this)">ദശാംശം</button>
+          <button type="button" class="pill-btn" onclick="selectDetailCategory('അമ്പ് പിരിവ്', this)">അമ്പ് പിരിവ്</button>
+          <button type="button" class="pill-btn" onclick="selectDetailCategory('മരണഫണ്ട്', this)">മരണഫണ്ട്</button>
+          <button type="button" class="pill-btn" onclick="selectDetailCategory('പലിശ പിരിവ്', this)">പലിശ പിരിവ്</button>
+        </div>
+
+        <div class="due-box" id="detailSummaryBox"></div>
+
+        <div class="filter-title" style="margin-top:8px;">ഇടപാടുകളുടെ വിവരങ്ങൾ (പുതിയത് മുകളിൽ)</div>
+        <div id="detailTxList"></div>
+      </div>
+    </div>
+
+    <!-- PAGE 5: PENDING / DUES LIST -->
+    <div id="pagePending" class="hidden">
+      <div class="card">
+        <div class="filter-title">പൈസ തരാനുള്ളവരുടെ ലിസ്റ്റ് (കുടിശ്ശിക)</div>
+        <div class="cat-pills" id="pendingCategoryPills">
+          <button type="button" class="pill-btn active" onclick="selectPendingCategory('ദശാംശം', this)">ദശാംശം</button>
+          <button type="button" class="pill-btn" onclick="selectPendingCategory('അമ്പ് പിരിവ്', this)">അമ്പ് പിരിവ്</button>
+          <button type="button" class="pill-btn" onclick="selectPendingCategory('മരണഫണ്ട്', this)">മരണഫണ്ട്</button>
+          <button type="button" class="pill-btn" onclick="selectPendingCategory('പലിശ പിരിവ്', this)">പലിശ പിരിവ്</button>
+        </div>
+        <div id="pendingBanner" class="pending-banner"></div>
+        <div id="pendingList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating + button -->
+  <button type="button" class="fab" id="fabAdd" title="ചേർക്കുക" onclick="handleFabClick()">+</button>
+
+  <!-- Bottom Navigation -->
+  <div class="bottom-nav">
+    <button type="button" class="nav-btn active" id="navTally" onclick="switchPage('tally', this)">Tally</button>
+    <button type="button" class="nav-btn" id="navBalance" onclick="switchPage('balance', this)">ബാലൻസ്</button>
+    <button type="button" class="nav-btn" id="navFamilies" onclick="switchPage('families', this)">കുടുംബങ്ങൾ</button>
+    <button type="button" class="nav-btn" id="navPending" onclick="switchPage('pending', this)">കുടിശ്ശിക</button>
+  </div>
+
+  <script>
+    // Your Google Apps Script Web App API URL
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyAOFfmPSX4t6Ib_PTNo_DEw4pxIDB8qatfQ_2y3ccIBdnWVpdkeWNSkEyhMy-zxIqi3Q/exec';
+
+    // Register Service Worker for PWA install support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').catch(function() {});
+      });
+    }
+
+    const AMBU_TARGET = 3500;
+    const MARANA_PER_DEATH = 20;
+    const SHATHASHAM_MONTHLY_MIN = 10;
+
+    // മെയ് 2026-ന് മുൻപുള്ള ഓപ്പണിംഗ് ബാലൻസ്
+    const TALLY_OPENING_BANK = 1246;
+    const TALLY_OPENING_CASH = 535;
+
+    const ML_MONTHS = [
+      "ജനുവരി", "ഫെബ്രുവരി", "മാർച്ച്", "ഏപ്രിൽ",
+      "മെയ്", "ജൂൺ", "ജൂലൈ", "ഓഗസ്റ്റ്",
+      "സെപ്റ്റംബർ", "ഒക്ടോബർ", "നവംബർ", "ഡിസംബർ"
+    ];
+
+    const LOCAL_CACHE_KEY = 'SAMUDAYA_TX_CACHE';
+    const OFFLINE_QUEUE_KEY = 'SAMUDAYA_OFFLINE_QUEUE';
+    const TALLY_CACHE_KEY = 'SAMUDAYA_TALLY_CACHE';
+
+    let activePage = 'tally';
+    let allTransactions = [];
+    let tallyRows = [];
+    let selectedTallyMonth = '';
+    let tallyMonthHtmlMap = {};
+    let currentTxTab = 'ALL';
+    let selectedFamily = '';
+    let selectedDetailCategory = 'ദശാംശം';
+    let selectedPendingCategory = 'ദശാംശം';
+    let isSyncingQueue = false;
+    let pendingDeleteAction = null;
+    let inlineAlertTimer = null;
+
+    const CATEGORIES = ['ദശാംശം', 'അമ്പ് പിരിവ്', 'മരണഫണ്ട്', 'പലിശ പിരിവ്'];
+
+    const DEFAULT_FAMILIES = [
+      "അക്കരപ്പട്ടിയേക്കൽ ഇൻസു", "ആലപ്പാട്ട് പാലത്തിങ്കൽ ജോൺ", "ഇമ്മട്ടി ആന്റോ റൂബി",
+      "എലുവത്തിങ്കൽ ബാബു", "ഏനോക്കാരൻ ജെയിംസ്", "കടവി കുട്ടൻ എൽസി",
+      "കണ്ണനായ്ക്കൽ ഡെയ്സി", "കല്ലറക്കൽ ആൻ്റണി", "കല്ലറക്കൽ ഷാജു ജീന",
+      "കളപ്പുരക്കൽ ജോണി മറിയം", "കാഞ്ഞരത്തിങ്കൽ ജോസഫ്", "കാഞ്ഞിരത്തിങ്കൽ സ്റ്റെഫിൻ",
+      "കാരേപ്പറമ്പിൽ ജെയ്സൺ", "കിടങ്ങൻ ഷാജു", "കുന്നൻ പോൾ ലില്ലി",
+      "കൊല്ലപ്പിളി സെബാസ്റ്റ്യൻ", "ചക്കാലക്കൽ ജോൺസൺ", "ചാലയ്ക്കൽ ജെയ്സൺ",
+      "ചിറമ്മൽ പടിഞ്ഞാറത്തല രഞ്ജിത്ത്", "ചിറമ്മൽ ഷാജൻ", "ചിറയത്ത് ജോൺസൺ",
+      "ചൂണ്ടൽ ലോനപ്പൻ അമ്മിണി", "തട്ടിൽ കൊച്ചു ലോനപ്പൻ ആനി", "തരൂക്കര ജേബി",
+      "താണിക്കൽ ഫ്രാങ്ക്ലിൻ",
+      "നീലങ്കാവിൽ ലൈജു", "പറപ്പിളി ആൻ്റോ", "പുല്ലുപറമ്പിൽ ആന്റോ",
+      "പുളിക്കൽ വർഗീസ്", "ബ്രഹ്മകുളം വിൽസൺ", "മിനിയാടൻ ഏലിയാസ്",
+      "വടക്കേതല ജോസ്",
+      "വിധവൻ കുഴി ബേബി ഫിലോമിന"
+    ];
+
+    const INACTIVE_FAMILIES = [
+      "ഇമ്മട്ടി ആന്റോ റൂബി",
+      "കളപ്പുരക്കൽ ജോണി മറിയം",
+      "വടക്കേതല ജോസ്"
+    ];
+
+    const FAMILY_JOIN_DATES = {
+      "താണിക്കൽ ഫ്രാങ്ക്ലിൻ": "2026-11-01"
+    };
+
+    /* ================= FETCH API HELPERS ================= */
+    async function apiGet(action) {
+      const url = API_URL + '?action=' + encodeURIComponent(action) + '&t=' + Date.now();
+      const res = await fetch(url, { method: 'GET' });
+      return await res.json();
+    }
+
+    async function apiPost(action, bodyObj) {
+      const payload = Object.assign({ action: action }, bodyObj);
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    /* ================= INLINE ALERT & CONFIRM HELPERS ================= */
+    function showInlineAlert(message, isSuccess) {
+      const box = document.getElementById('inlineAlertBox');
+      const text = document.getElementById('inlineAlertText');
+      if (!box || !text) return;
+      text.innerText = message;
+      box.classList.remove('hidden', 'success');
+      if (isSuccess) box.classList.add('success');
+      if (inlineAlertTimer) clearTimeout(inlineAlertTimer);
+      inlineAlertTimer = setTimeout(hideInlineAlert, 4000);
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function hideInlineAlert() {
+      const box = document.getElementById('inlineAlertBox');
+      if (box) box.classList.add('hidden');
+      if (inlineAlertTimer) {
+        clearTimeout(inlineAlertTimer);
+        inlineAlertTimer = null;
+      }
+    }
+
+    function askInlineDelete(type, rowNumber, message) {
+      pendingDeleteAction = { type: type, rowNumber: rowNumber };
+      const box = document.getElementById('inlineConfirmBox');
+      const text = document.getElementById('inlineConfirmText');
+      if (!box || !text) return;
+      text.innerText = message;
+      box.classList.remove('hidden');
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function cancelPendingDelete() {
+      pendingDeleteAction = null;
+      const box = document.getElementById('inlineConfirmBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function executePendingDelete() {
+      const action = pendingDeleteAction;
+      cancelPendingDelete();
+      if (!action) return;
+      if (action.type === 'tally') {
+        performTallyDelete(action.rowNumber);
+      } else if (action.type === 'tx') {
+        performTxDelete(action.rowNumber);
+      }
+    }
+
+    window.onload = function() {
+      document.getElementById('entryDate').valueAsDate = new Date();
+      document.getElementById('tallyEntryDate').valueAsDate = new Date();
+
+      const localData = localStorage.getItem(LOCAL_CACHE_KEY);
+      if (localData) {
+        try { allTransactions = JSON.parse(localData); refreshAllViews(); } catch (e) {}
+      }
+      const localTally = localStorage.getItem(TALLY_CACHE_KEY);
+      if (localTally) {
+        try { tallyRows = JSON.parse(localTally); renderTally(); } catch (e) {}
+      }
+
+      updateOfflineBanner();
+      if (navigator.onLine) {
+        syncAndLoad();
+      } else {
+        document.getElementById('syncStatus').innerText = 'ഓഫ്‌ലൈൻ മോഡ്';
+      }
+    };
+
+    window.addEventListener('online', function() {
+      updateOfflineBanner();
+      syncAndLoad();
+    });
+    window.addEventListener('offline', function() {
+      updateOfflineBanner();
+      document.getElementById('syncStatus').innerText = 'ഓഫ്‌ലൈൻ മോഡ്';
+    });
+
+    function handleFabClick() {
+      if (activePage === 'tally') {
+        openTallyModal();
+      } else {
+        openModal('Income');
+      }
+    }
+
+    function getOfflineQueue() {
+      try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); }
+      catch (e) { return []; }
+    }
+
+    function saveOfflineQueue(queue) {
+      try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue || [])); } catch (e) {}
+      updateOfflineBanner();
+    }
+
+    function updateOfflineBanner() {
+      const banner = document.getElementById('offlineBanner');
+      const queue = getOfflineQueue();
+      if (!navigator.onLine) {
+        banner.className = 'offline-banner show';
+        banner.innerText = queue.length > 0
+          ? `📡 ഓഫ്‌ലൈൻ മോഡ് • ${queue.length} മാറ്റങ്ങൾ നെറ്റ് വരുമ്പോൾ സിങ്ക് ആകും`
+          : '📡 ഓഫ്‌ലൈൻ മോഡ് • സേവ് ചെയ്ത ഡാറ്റ കാണിക്കുന്നു';
+      } else if (queue.length > 0) {
+        banner.className = 'offline-banner show';
+        banner.innerText = `↻ ${queue.length} ഓഫ്‌ലൈൻ മാറ്റങ്ങൾ സിങ്ക് ചെയ്യാനുണ്ട്...`;
+      } else {
+        banner.className = 'offline-banner';
+        banner.innerText = '';
+      }
+    }
+
+    function saveLocalCache(data) {
+      try { localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(data || [])); } catch (e) {}
+    }
+
+    function refreshAllViews() {
+      populateFamilyList();
+      renderDashboard();
+      renderFamilies();
+      renderPendingList();
+      if (selectedFamily) renderFamilyDetail();
+    }
+
+    function syncAndLoad() {
+      const queue = getOfflineQueue();
+      if (navigator.onLine && queue.length > 0 && !isSyncingQueue) {
+        processOfflineQueue();
+      } else {
+        loadAllFromApi();
+      }
+    }
+
+    async function processOfflineQueue() {
+      const queue = getOfflineQueue();
+      if (queue.length === 0) {
+        isSyncingQueue = false;
+        updateOfflineBanner();
+        loadAllFromApi();
+        return;
+      }
+
+      isSyncingQueue = true;
+      const item = queue[0];
+      try {
+        let updatedData = null;
+        if (item.action === 'add') updatedData = await apiPost('addTx', { payload: item.payload });
+        else if (item.action === 'update') updatedData = await apiPost('updateTx', { payload: item.payload });
+        else if (item.action === 'delete') updatedData = await apiPost('deleteTx', { rowNumber: item.rowNumber });
+        else if (item.action === 'tally_add') updatedData = await apiPost('addTally', { payload: item.payload });
+        else if (item.action === 'tally_update') updatedData = await apiPost('updateTally', { payload: item.payload });
+        else if (item.action === 'tally_delete') updatedData = await apiPost('deleteTally', { rowNumber: item.rowNumber });
+
+        const remaining = getOfflineQueue().slice(1);
+        saveOfflineQueue(remaining);
+
+        if (updatedData && !updatedData.error) {
+          if (item.action.startsWith('tally_')) {
+            tallyRows = updatedData;
+            try { localStorage.setItem(TALLY_CACHE_KEY, JSON.stringify(tallyRows)); } catch (e) {}
+            renderTally();
+          } else {
+            allTransactions = updatedData;
+            saveLocalCache(allTransactions);
+          }
+        }
+        processOfflineQueue();
+      } catch (e) {
+        isSyncingQueue = false;
+        updateOfflineBanner();
+      }
+    }
+
+    async function loadAllFromApi() {
+      if (!navigator.onLine) return;
+      try {
+        const data = await apiGet('getAll');
+        if (data && data.transactions) {
+          allTransactions = data.transactions;
+          saveLocalCache(allTransactions);
+          refreshAllViews();
+        }
+        if (data && data.tally) {
+          if (!data.tally.error) {
+            tallyRows = data.tally;
+            try { localStorage.setItem(TALLY_CACHE_KEY, JSON.stringify(tallyRows)); } catch (e) {}
+            renderTally();
+          }
+        }
+      } catch (err) {
+        if (!allTransactions.length) {
+          document.getElementById('txList').innerHTML = '<div class="loader" style="color:var(--red);">കണക്ഷൻ പിശക്. ഇന്റർനെറ്റ് പരിശോധിക്കുക.</div>';
+        }
+      }
+    }
+
+    /* ================= TALLY (STANDALONE - SHEET4 ONLY, MONTH SELECTOR) ================= */
+    async function loadTallyData(forceRefresh) {
+      const cached = localStorage.getItem(TALLY_CACHE_KEY);
+      if (cached && !forceRefresh) {
+        try { tallyRows = JSON.parse(cached); renderTally(); } catch (e) {}
+      }
+      if (!navigator.onLine) return;
+      try {
+        const data = await apiGet('getTally');
+        if (data && data.error) {
+          document.getElementById('tallyContainer').innerHTML = '<div class="loader" style="color:var(--red);">' + escapeHtml(data.error) + '</div>';
+          return;
+        }
+        tallyRows = Array.isArray(data) ? data : [];
+        try { localStorage.setItem(TALLY_CACHE_KEY, JSON.stringify(tallyRows)); } catch (e) {}
+        renderTally();
+      } catch (err) {
+        if (!tallyRows.length) {
+          document.getElementById('tallyContainer').innerHTML = '<div class="loader" style="color:var(--red);">Tally ഡാറ്റ ലോഡ് ചെയ്യാനായില്ല.</div>';
+        }
+      }
+    }
+
+    function parseSheet4DateToYM(dateStr) {
+      if (!dateStr) return null;
+      const s = String(dateStr).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 7);
+      const mMap = {
+        jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06',
+        jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12'
+      };
+      const parts = s.split('-');
+      if (parts.length >= 2) {
+        const monKey = parts[1].toLowerCase().slice(0, 3);
+        if (mMap[monKey]) {
+          const yr = (parts[2] && parts[2].length === 4) ? parts[2] : '2026';
+          return `${yr}-${mMap[monKey]}`;
+        }
+      }
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+      return null;
+    }
+
+    function shortDateToIso(shortDate) {
+      if (!shortDate) return new Date().toISOString().slice(0, 10);
+      const s = String(shortDate).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const mMap = {
+        jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06',
+        jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12'
+      };
+      const parts = s.split('-');
+      if (parts.length >= 2) {
+        const monKey = parts[1].toLowerCase().slice(0, 3);
+        if (mMap[monKey]) {
+          const day = String(parseInt(parts[0], 10)).padStart(2, '0');
+          const yr = (parts[2] && parts[2].length === 4) ? parts[2] : '2026';
+          return `${yr}-${mMap[monKey]}-${day}`;
+        }
+      }
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function onTallyMonthChange(ym) {
+      selectedTallyMonth = ym;
+      const container = document.getElementById('tallyContainer');
+      if (ym && tallyMonthHtmlMap[ym]) {
+        container.innerHTML = tallyMonthHtmlMap[ym];
+      } else {
+        container.innerHTML = '<div class="loader">ഒരു മാസം തിരഞ്ഞെടുക്കുക.</div>';
+      }
+    }
+
+    function renderTally() {
+      const container = document.getElementById('tallyContainer');
+      const selectEl = document.getElementById('tallyMonthSelect');
+      const bankEl = document.getElementById('tallyTotalBank');
+      const cashEl = document.getElementById('tallyTotalCash');
+
+      if (!tallyRows || tallyRows.length === 0) {
+        if (bankEl) bankEl.innerText = '₹' + TALLY_OPENING_BANK.toLocaleString('en-IN');
+        if (cashEl) cashEl.innerText = '₹' + TALLY_OPENING_CASH.toLocaleString('en-IN');
+        if (selectEl) selectEl.innerHTML = '<option value="">ഡാറ്റ ഒന്നുമില്ല</option>';
+        container.innerHTML = '<div class="loader">Sheet4-ൽ ഡാറ്റ ഒന്നുമില്ല.</div>';
+        return;
+      }
+
+      const monthMap = {};
+      tallyRows.forEach((row, index) => {
+        const rowNumber = index + 1;
+        const c0 = String(row[0] || '').trim();
+        const c1 = String(row[1] || '').trim();
+        const c2 = parseFloat(String(row[2] || '').replace(/,/g, '')) || 0;
+        const c3 = parseFloat(String(row[3] || '').replace(/,/g, '')) || 0;
+
+        if (!c0 && !c1) return;
+        if (c1.includes('മുൻ ബാങ്ക്') || c1.includes('കയ്യിലിരിക്കുന്നത്') || c1.includes('ആകെ നീക്കിയിരിപ്പ്')) return;
+        if (c2 === 0 && c3 === 0) return;
+
+        let ym = parseSheet4DateToYM(c0);
+        if (c0 === '25-Aug' || c1.includes('ഓണം രജിസ്ട്രേഷൻ')) {
+          ym = '2026-09';
+        }
+        if (!ym) return;
+
+        if (!monthMap[ym]) monthMap[ym] = [];
+        monthMap[ym].push({ rowNumber: rowNumber, date: c0, desc: c1, inc: c2, exp: c3 });
+      });
+
+      const sortedMonths = Object.keys(monthMap).sort();
+      if (sortedMonths.length === 0) {
+        if (bankEl) bankEl.innerText = '₹' + TALLY_OPENING_BANK.toLocaleString('en-IN');
+        if (cashEl) cashEl.innerText = '₹' + TALLY_OPENING_CASH.toLocaleString('en-IN');
+        if (selectEl) selectEl.innerHTML = '<option value="">ഡാറ്റ ഒന്നുമില്ല</option>';
+        container.innerHTML = '<div class="loader">Sheet4-ൽ ഡാറ്റ കണ്ടെത്താനായില്ല.</div>';
+        return;
+      }
+
+      let currentBank = TALLY_OPENING_BANK;
+      let currentCash = TALLY_OPENING_CASH;
+      tallyMonthHtmlMap = {};
+      const monthOptions = [];
+
+      sortedMonths.forEach(ym => {
+        const [yearStr, monthStr] = ym.split('-');
+        const monthIdx = parseInt(monthStr, 10) - 1;
+        const monthTitle = `${ML_MONTHS[monthIdx] || monthStr} ${yearStr}`;
+        monthOptions.push({ ym: ym, title: monthTitle });
+
+        const items = monthMap[ym];
+        const openBank = currentBank;
+        const openCash = currentCash;
+
+        let shathashamIncome = 0;
+        let shathashamRow = null;
+        let churchPaidDate = '';
+        let churchRow = null;
+        let otherIncomes = [];
+        let expenses = [];
+        let bankDeposits = 0;
+
+        items.forEach(it => {
+          const isBankDeposit = it.desc.includes('ബാങ്ക്') || it.desc.includes('നിക്ഷേപ');
+
+          if (isBankDeposit) {
+            const depAmt = it.exp > 0 ? it.exp : it.inc;
+            bankDeposits += depAmt;
+            expenses.push({ rowNumber: it.rowNumber, date: it.date, desc: it.desc, inc: 0, exp: depAmt });
+            return;
+          }
+
+          if (it.inc > 0) {
+            if (it.desc.includes('ശതാംശം') || it.desc.includes('ദശാംശം')) {
+              shathashamIncome += it.inc;
+              shathashamRow = it;
+            } else {
+              otherIncomes.push(it);
+            }
+          }
+          if (it.exp > 0) {
+            if (it.desc.includes('പള്ളിയിലേക്ക് കൊടുക്കാനുള്ളത്')) {
+              churchPaidDate = it.date;
+              churchRow = it;
+            } else {
+              expenses.push(it);
+            }
+          }
+        });
+
+        const churchShare = Math.round(shathashamIncome * 0.6);
+        const totalInc = shathashamIncome + otherIncomes.reduce((s, x) => s + x.inc, 0);
+        const totalExp = churchShare + expenses.reduce((s, x) => s + x.exp, 0);
+
+        const closeBank = openBank + bankDeposits;
+        const closeCash = openCash + totalInc - totalExp;
+
+        currentBank = closeBank;
+        currentCash = closeCash;
+
+        let blockHtml = `<div class="tally-sheet-wrap"><table class="tally-sheet-table"><tbody>`;
+        blockHtml += `<tr><td colspan="4" class="tally-month-header">${escapeHtml(monthTitle)}</td></tr>`;
+        blockHtml += `<tr>
+          <td colspan="2" class="tally-desc" style="text-align:center;">മുൻ ബാങ്ക് ബാലൻസ്</td>
+          <td colspan="2" class="tally-num-center">${openBank}</td>
+        </tr>`;
+        blockHtml += `<tr>
+          <td colspan="2" class="tally-desc" style="text-align:center;">കയ്യിലിരിക്കുന്നത്</td>
+          <td colspan="2" class="tally-num-center">${openCash}</td>
+        </tr>`;
+        blockHtml += `<tr>
+          <td class="tally-date tally-col-head"></td>
+          <td class="tally-desc tally-col-head"></td>
+          <td class="tally-num tally-col-head">വരവ്</td>
+          <td class="tally-num tally-col-head">ചിലവ്</td>
+        </tr>`;
+
+        const shEditBtn = shathashamRow
+          ? ` <button type="button" class="icon-btn edit" style="font-size:12px; padding:1px 3px;" title="എഡിറ്റ്" onclick="openEditTallyModal(${shathashamRow.rowNumber})">✏️</button>`
+          : '';
+        blockHtml += `<tr>
+          <td class="tally-date"></td>
+          <td class="tally-desc">ശതാംശം വരവ്${shEditBtn}</td>
+          <td class="tally-num">${shathashamIncome > 0 ? shathashamIncome : ''}</td>
+          <td class="tally-num"></td>
+        </tr>`;
+
+        const chEditBtn = churchRow
+          ? ` <button type="button" class="icon-btn edit" style="font-size:12px; padding:1px 3px;" title="എഡിറ്റ്" onclick="openEditTallyModal(${churchRow.rowNumber})">✏️</button>`
+          : '';
+        blockHtml += `<tr>
+          <td class="tally-date">${escapeHtml(churchPaidDate)}</td>
+          <td class="tally-desc">ശതാംശം പള്ളിയിലേക്ക് കൊടുക്കാനുള്ളത്${chEditBtn}</td>
+          <td class="tally-num"></td>
+          <td class="tally-num">${churchShare}</td>
+        </tr>`;
+
+        otherIncomes.forEach(item => {
+          blockHtml += `<tr>
+            <td class="tally-date">${escapeHtml(item.date)}</td>
+            <td class="tally-desc">${escapeHtml(item.desc)}
+              <button type="button" class="icon-btn edit" style="font-size:12px; padding:1px 3px;" title="എഡിറ്റ്" onclick="openEditTallyModal(${item.rowNumber})">✏️</button>
+              <button type="button" class="icon-btn del" style="font-size:12px; padding:1px 3px;" title="നീക്കം ചെയ്യുക" onclick="removeTallyEntry(${item.rowNumber})">🗑</button>
+            </td>
+            <td class="tally-num">${item.inc}</td>
+            <td class="tally-num"></td>
+          </tr>`;
+        });
+
+        expenses.forEach(item => {
+          blockHtml += `<tr>
+            <td class="tally-date">${escapeHtml(item.date)}</td>
+            <td class="tally-desc">${escapeHtml(item.desc)}
+              <button type="button" class="icon-btn edit" style="font-size:12px; padding:1px 3px;" title="എഡിറ്റ്" onclick="openEditTallyModal(${item.rowNumber})">✏️</button>
+              <button type="button" class="icon-btn del" style="font-size:12px; padding:1px 3px;" title="നീക്കം ചെയ്യുക" onclick="removeTallyEntry(${item.rowNumber})">🗑</button>
+            </td>
+            <td class="tally-num"></td>
+            <td class="tally-num">${item.exp}</td>
+          </tr>`;
+        });
+
+        blockHtml += `<tr class="tally-bold">
+          <td colspan="2" class="tally-desc" style="text-align:center;">ബാങ്കിൽ ആകെ നീക്കിയിരിപ്പ്</td>
+          <td colspan="2" class="tally-num-center">${closeBank}</td>
+        </tr>`;
+        blockHtml += `<tr class="tally-bold">
+          <td colspan="2" class="tally-desc" style="text-align:center;">കയ്യിലിരിക്കുന്നത്</td>
+          <td colspan="2" class="tally-num-center">${closeCash}</td>
+        </tr>`;
+        blockHtml += `</tbody></table></div>`;
+
+        tallyMonthHtmlMap[ym] = blockHtml;
+      });
+
+      if (bankEl) bankEl.innerText = '₹' + currentBank.toLocaleString('en-IN');
+      if (cashEl) {
+        cashEl.innerText = '₹' + currentCash.toLocaleString('en-IN');
+        cashEl.className = 'tally-summary-val ' + (currentCash < 0 ? 'txt-red' : 'txt-green');
+      }
+
+      const reversedOptions = monthOptions.slice().reverse();
+      if (!selectedTallyMonth || !tallyMonthHtmlMap[selectedTallyMonth]) {
+        selectedTallyMonth = reversedOptions[0].ym;
+      }
+
+      if (selectEl) {
+        selectEl.innerHTML = reversedOptions.map(opt =>
+          `<option value="${opt.ym}" ${opt.ym === selectedTallyMonth ? 'selected' : ''}>${escapeHtml(opt.title)}</option>`
+        ).join('');
+      }
+
+      container.innerHTML = tallyMonthHtmlMap[selectedTallyMonth] || '';
+    }
+
+    function setTallyEntryType(type) {
+      document.getElementById('tallyEntryType').value = type;
+      const isInc = type === 'Income';
+      const isEdit = Boolean(document.getElementById('editTallyRowNumber').value);
+      document.getElementById('tallyToggleInc').className = 'type-btn' + (isInc ? ' active-inc' : '');
+      document.getElementById('tallyToggleExp').className = 'type-btn' + (!isInc ? ' active-exp' : '');
+      const btn = document.getElementById('tallySaveBtn');
+      btn.className = 'btn ' + (isInc ? 'btn-income' : 'btn-expense');
+      btn.innerText = isEdit ? 'Tally മാറ്റങ്ങൾ സേവ് ചെയ്യുക' : (isInc ? 'Tally വരവ് സേവ് ചെയ്യുക' : 'Tally ചിലവ് സേവ് ചെയ്യുക');
+    }
+
+    function openTallyModal() {
+      cancelPendingDelete();
+      document.getElementById('editTallyRowNumber').value = '';
+      document.getElementById('tallyModalTitle').innerText = 'Tally വരവ് / ചെലവ് ചേർക്കുക (Sheet4)';
+      setTallyEntryType('Income');
+      document.getElementById('tallyEntryDate').valueAsDate = new Date();
+      document.getElementById('tallyEntryDesc').value = '';
+      document.getElementById('tallyEntryAmount').value = '';
+      document.getElementById('tallySaveBtn').disabled = false;
+      const card = document.getElementById('tallyInlineCard');
+      if (card) {
+        card.classList.remove('hidden');
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function openEditTallyModal(rowNumber) {
+      const row = tallyRows[rowNumber - 1];
+      if (!row) return;
+      cancelPendingDelete();
+      const c0 = String(row[0] || '').trim();
+      const c1 = String(row[1] || '').trim();
+      const c2 = parseFloat(String(row[2] || '').replace(/,/g, '')) || 0;
+      const c3 = parseFloat(String(row[3] || '').replace(/,/g, '')) || 0;
+
+      document.getElementById('editTallyRowNumber').value = String(rowNumber);
+      document.getElementById('tallyModalTitle').innerText = 'Tally എൻട്രി എഡിറ്റ് ചെയ്യുക (Sheet4)';
+      setTallyEntryType(c3 > 0 ? 'Expense' : 'Income');
+      document.getElementById('tallyEntryDate').value = shortDateToIso(c0);
+      document.getElementById('tallyEntryDesc').value = c1;
+      document.getElementById('tallyEntryAmount').value = c3 > 0 ? c3 : c2;
+      document.getElementById('tallySaveBtn').disabled = false;
+      const card = document.getElementById('tallyInlineCard');
+      if (card) {
+        card.classList.remove('hidden');
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function closeTallyModal() {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      const btn = document.getElementById('tallySaveBtn');
+      if (btn) btn.disabled = false;
+      const card = document.getElementById('tallyInlineCard');
+      if (card) card.classList.add('hidden');
+    }
+
+    async function submitTallyEntry() {
+      const editRowNum = document.getElementById('editTallyRowNumber').value;
+      const desc = document.getElementById('tallyEntryDesc').value.trim();
+      const amount = Number(document.getElementById('tallyEntryAmount').value);
+      const dateVal = document.getElementById('tallyEntryDate').value;
+      const typeVal = document.getElementById('tallyEntryType').value;
+
+      if (!desc || !amount || !dateVal) {
+        showInlineAlert('ദയവായി തീയതി, വിവരണം, തുക എന്നിവ നൽകുക.', false);
+        return;
+      }
+
+      const payload = {
+        rowNumber: editRowNum ? Number(editRowNum) : null,
+        type: typeVal,
+        date: dateVal,
+        desc: desc,
+        amount: amount
+      };
+
+      document.getElementById('editTallyRowNumber').value = '';
+      closeTallyModal();
+
+      if (!navigator.onLine) {
+        const queue = getOfflineQueue();
+        queue.push({ action: editRowNum ? 'tally_update' : 'tally_add', payload: payload });
+        saveOfflineQueue(queue);
+        showInlineAlert('ഓഫ്‌ലൈനിൽ സേവ് ചെയ്തു. നെറ്റ് വരുമ്പോൾ സിങ്ക് ആകും.', true);
+        return;
+      }
+
+      try {
+        showInlineAlert(editRowNum ? 'അപ്‌ഡേറ്റ് ചെയ്യുന്നു...' : 'സേവ് ചെയ്യുന്നു...', true);
+        const updatedTally = await apiPost(editRowNum ? 'updateTally' : 'addTally', { payload: payload });
+        if (updatedTally && updatedTally.error) {
+          showInlineAlert('പിശക്: ' + updatedTally.error, false);
+          return;
+        }
+        tallyRows = Array.isArray(updatedTally) ? updatedTally : [];
+        try { localStorage.setItem(TALLY_CACHE_KEY, JSON.stringify(tallyRows)); } catch (err) {}
+        renderTally();
+        showInlineAlert('Tally അപ്‌ഡേറ്റ് ആയി!', true);
+      } catch (err) {
+        showInlineAlert('സേവ് ചെയ്യുന്നതിൽ പിശക് ഉണ്ടായി.', false);
+      }
+    }
+
+    function removeTallyEntry(rowNumber) {
+      askInlineDelete('tally', rowNumber, 'ഈ Tally എൻട്രി Sheet4-ൽ നിന്ന് നീക്കം ചെയ്യണോ?');
+    }
+
+    async function performTallyDelete(rowNumber) {
+      if (!navigator.onLine) {
+        const queue = getOfflineQueue();
+        queue.push({ action: 'tally_delete', rowNumber: rowNumber });
+        saveOfflineQueue(queue);
+        return;
+      }
+      try {
+        const updatedTally = await apiPost('deleteTally', { rowNumber: rowNumber });
+        tallyRows = Array.isArray(updatedTally) ? updatedTally : [];
+        try { localStorage.setItem(TALLY_CACHE_KEY, JSON.stringify(tallyRows)); } catch (err) {}
+        renderTally();
+        showInlineAlert('നീക്കം ചെയ്തു!', true);
+      } catch (err) {
+        showInlineAlert('നീക്കം ചെയ്യുന്നതിൽ പിശക്.', false);
+      }
+    }
+
+    /* ================= TRANSACTION TABS ================= */
+    function normalizeFamilyName(name) {
+      return String(name || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, '').trim().toLowerCase();
+    }
+
+    function isInactiveFamily(name) {
+      const key = normalizeFamilyName(name);
+      return INACTIVE_FAMILIES.some(f => normalizeFamilyName(f) === key);
+    }
+
+    function getMaranaDeathCountForFamily(familyName) {
+      const fKey = normalizeFamilyName(familyName);
+      let joinDate = '';
+      for (const [k, v] of Object.entries(FAMILY_JOIN_DATES)) {
+        if (normalizeFamilyName(k) === fKey) { joinDate = v; break; }
+      }
+      return allTransactions.filter(t => {
+        if (t.type !== 'Expense' || normalizeCategory(t.category) !== 'മരണഫണ്ട്') return false;
+        if (joinDate && t.date && t.date < joinDate) return false;
+        return true;
+      }).length;
+    }
+
+    function getAllUniqueFamilies() {
+      const seen = new Set();
+      const uniquePermanent = [];
+      DEFAULT_FAMILIES.forEach(f => {
+        const key = normalizeFamilyName(f);
+        if (!seen.has(key)) { seen.add(key); uniquePermanent.push(f.trim()); }
+      });
+      return uniquePermanent.sort((a, b) => a.localeCompare(b, 'ml'));
+    }
+
+    function getActiveFamilies() { return getAllUniqueFamilies().filter(f => !isInactiveFamily(f)); }
+    function getInactiveFamilies() { return getAllUniqueFamilies().filter(f => isInactiveFamily(f)); }
+
+    function normalizeCategory(cat) {
+      if (!cat) return 'ദശാംശം';
+      if (cat.includes('ദശാംശം') || cat.includes('ശതാശം')) return 'ദശാംശം';
+      if (cat.includes('അമ്പ്')) return 'അമ്പ് പിരിവ്';
+      if (cat.includes('മരണ')) return 'മരണഫണ്ട്';
+      if (cat.includes('പലിശ')) return 'പലിശ പിരിവ്';
+      return cat;
+    }
+
+    function formatDisplayDate(iso) {
+      if (!iso || !iso.includes('-')) return iso;
+      const p = iso.split('-');
+      return `${p[2]}-${p[1]}-${p[0]}`;
+    }
+
+    function resetFilters() {
+      document.getElementById('fromDate').value = '';
+      document.getElementById('toDate').value = '';
+      renderDashboard();
+    }
+
+    function getFilteredTransactions() {
+      const from = document.getElementById('fromDate').value;
+      const to = document.getElementById('toDate').value;
+      return allTransactions.filter(t => {
+        if (from && t.date < from) return false;
+        if (to && t.date > to) return false;
+        return true;
+      });
+    }
+
+    function renderDashboard() {
+      const from = document.getElementById('fromDate').value;
+      const to = document.getElementById('toDate').value;
+      const hasDateFilter = Boolean(from || to);
+      const filtered = getFilteredTransactions();
+
+      const grid = document.getElementById('categoryGrid');
+      grid.innerHTML = '';
+
+      CATEGORIES.forEach((cat, idx) => {
+        let inc = 0, exp = 0;
+        filtered.forEach(t => {
+          if (normalizeCategory(t.category) === cat) {
+            if (t.type === 'Income') inc += t.amount;
+            else if (t.type === 'Expense') exp += t.amount;
+          }
+        });
+        const bal = inc - exp;
+
+        let churchRowHtml = '';
+        if (cat === 'ദശാംശം' && hasDateFilter) {
+          const churchShare = Math.round(inc * 0.6);
+          const unitShare = inc - churchShare;
+          churchRowHtml = `
+            <div class="cat-row"><span>പള്ളിയിലേക്ക് (60%):</span><span class="txt-amber">₹${churchShare.toLocaleString('en-IN')}</span></div>
+            <div class="cat-row"><span>യൂണിറ്റിലേക്ക് (40%):</span><span class="txt-green">₹${unitShare.toLocaleString('en-IN')}</span></div>
+          `;
+        }
+
+        grid.innerHTML += `
+          <div class="cat-card c${idx+1}">
+            <div class="cat-name">${cat}</div>
+            <div class="cat-row"><span>വരവ്:</span><span class="txt-green">₹${inc.toLocaleString('en-IN')}</span></div>
+            <div class="cat-row"><span>ചെലവ്:</span><span class="txt-red">₹${exp.toLocaleString('en-IN')}</span></div>
+            ${churchRowHtml}
+            <div class="cat-bal"><span>ബാലൻസ്:</span><span>₹${bal.toLocaleString('en-IN')}</span></div>
+          </div>
+        `;
+      });
+
+      const listEl = document.getElementById('txList');
+      let tabFiltered = filtered
+        .filter(t => currentTxTab === 'ALL' || t.type === currentTxTab)
+        .slice()
+        .sort((a, b) => {
+          if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
+          return (b.rowNumber || 0) - (a.rowNumber || 0);
+        });
+
+      const totalMatching = tabFiltered.length;
+      let noteHtml = '';
+
+      if (!hasDateFilter) {
+        const now = new Date();
+        const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const todayItems = tabFiltered.filter(t => t.date === todayIso);
+
+        if (todayItems.length > 0) {
+          tabFiltered = todayItems.slice(0, 10);
+          document.getElementById('txListTitle').innerHTML = `ഇന്നത്തെ ഇടപാടുകൾ (<span id="txCount">${tabFiltered.length}</span>)`;
+        } else {
+          tabFiltered = tabFiltered.slice(0, 10);
+          document.getElementById('txListTitle').innerHTML = `ഏറ്റവും പുതിയ 10 ഇടപാടുകൾ (<span id="txCount">${tabFiltered.length}</span>)`;
+          if (totalMatching > 10) {
+            noteHtml = `<div class="list-note">ആകെ ${totalMatching} ഇടപാടുകളുണ്ട്. പഴയത് കാണാൻ തീയതി ഫിൽട്ടർ ഉപയോഗിക്കുക.</div>`;
+          }
+        }
+      } else {
+        document.getElementById('txListTitle').innerHTML = `തിരഞ്ഞെടുത്ത തീയതിയിലെ ഇടപാടുകൾ (<span id="txCount">${tabFiltered.length}</span>)`;
+      }
+
+      if (tabFiltered.length === 0) {
+        listEl.innerHTML = '<div class="loader">ഈ തീയതിയിൽ ഇടപാടുകൾ ഒന്നുമില്ല.</div>';
+        return;
+      }
+
+      listEl.innerHTML = tabFiltered.map(t => {
+        const isInc = t.type === 'Income';
+        const syncBadge = t.isPendingSync ? '<span class="badge-pending-sync">സിങ്ക് ചെയ്യാനുണ്ട്</span>' : '';
+        return `
+          <div class="tx-item">
+            <div>
+              <div class="tx-family">${escapeHtml(t.family)}${syncBadge}</div>
+              <div class="tx-meta">
+                <span class="badge">${escapeHtml(normalizeCategory(t.category))}</span>
+                ${formatDisplayDate(t.date)} ${t.remarks ? '• ' + escapeHtml(t.remarks) : ''}
+              </div>
+            </div>
+            <div class="tx-right">
+              <div class="tx-amt ${isInc ? 'txt-green' : 'txt-red'}">${isInc ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}</div>
+              ${!t.isPendingSync ? `<button type="button" class="icon-btn edit" title="എഡിറ്റ് ചെയ്യുക" onclick="openEditModal(${t.rowNumber})">✏️</button>` : ''}
+              ${!t.isPendingSync ? `<button type="button" class="icon-btn del" title="നീക്കം ചെയ്യുക" onclick="removeTx(${t.rowNumber})">🗑</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('') + noteHtml;
+    }
+
+    function setTxTab(tab, btn) {
+      currentTxTab = tab;
+      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderDashboard();
+    }
+
+    function populateFamilyList() {
+      const unique = getAllUniqueFamilies();
+      document.getElementById('familyOptions').innerHTML = unique.map(f => `<option value="${escapeHtml(f)}">`).join('');
+    }
+
+    function renderFamilies() {
+      const q = (document.getElementById('familySearch').value || '').toLowerCase();
+      const activeList = getActiveFamilies().filter(f => f.toLowerCase().includes(q));
+      const inactiveList = getInactiveFamilies().filter(f => f.toLowerCase().includes(q));
+
+      const countEl = document.getElementById('totalFamiliesCount');
+      if (countEl) countEl.innerText = activeList.length + inactiveList.length;
+
+      if (activeList.length === 0 && inactiveList.length === 0) {
+        document.getElementById('familyList').innerHTML = '<div class="loader">കുടുംബങ്ങളെ കണ്ടെത്താനായില്ല.</div>';
+        return;
+      }
+
+      let html = '';
+      if (activeList.length > 0) {
+        html += `<div class="family-section-title">ആക്ടീവ് കുടുംബങ്ങൾ (${activeList.length})</div>`;
+        html += activeList.map((f, index) => `
+          <div class="family-row" onclick="openFamilyDetail('${escapeJs(f)}')">
+            <div class="fam-left">
+              <span class="fam-num">${index + 1}</span>
+              <div class="tx-family">${escapeHtml(f)}</div>
+            </div>
+            <div class="arrow-icon">›</div>
+          </div>
+        `).join('');
+      }
+      if (inactiveList.length > 0) {
+        html += `<div class="family-section-title inactive">ഇനാക്ടീവ് കുടുംബങ്ങൾ (${inactiveList.length})</div>`;
+        html += inactiveList.map((f, index) => `
+          <div class="family-row inactive-row" onclick="openFamilyDetail('${escapeJs(f)}')">
+            <div class="fam-left">
+              <span class="fam-num">${index + 1}</span>
+              <div class="tx-family">${escapeHtml(f)}<span class="badge-inactive">ഇനാക്ടീവ്</span></div>
+            </div>
+            <div class="arrow-icon">›</div>
+          </div>
+        `).join('');
+      }
+      document.getElementById('familyList').innerHTML = html;
+    }
+
+    function openFamilyDetail(familyName) {
+      selectedFamily = familyName;
+      document.getElementById('detailFamilyName').innerHTML =
+        escapeHtml(familyName) + (isInactiveFamily(familyName) ? ' <span class="badge-inactive">ഇനാക്ടീവ്</span>' : '');
+      document.getElementById('pageTally').classList.add('hidden');
+      document.getElementById('pageBalance').classList.add('hidden');
+      document.getElementById('pageFamilies').classList.add('hidden');
+      document.getElementById('pagePending').classList.add('hidden');
+      document.getElementById('pageFamilyDetail').classList.remove('hidden');
+      closeModal();
+      cancelPendingDelete();
+      window.scrollTo(0, 0);
+      renderFamilyDetail();
+    }
+
+    function backToFamilies() {
+      selectedFamily = '';
+      closeModal();
+      cancelPendingDelete();
+      document.getElementById('pageFamilyDetail').classList.add('hidden');
+      document.getElementById('pageFamilies').classList.remove('hidden');
+    }
+
+    function selectDetailCategory(cat, btn) {
+      selectedDetailCategory = cat;
+      document.querySelectorAll('#detailCategoryPills .pill-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderFamilyDetail();
+    }
+
+    function renderFamilyDetail() {
+      const listEl = document.getElementById('detailTxList');
+      const summaryBox = document.getElementById('detailSummaryBox');
+      const selKey = normalizeFamilyName(selectedFamily);
+
+      const matching = allTransactions
+        .filter(t => normalizeFamilyName(t.family) === selKey && normalizeCategory(t.category) === selectedDetailCategory)
+        .sort((a, b) => {
+          if (b.date !== a.date) return (b.date || '').localeCompare(a.date || '');
+          return (b.rowNumber || 0) - (a.rowNumber || 0);
+        });
+
+      const totalPaid = matching.filter(t => t.type === 'Income').reduce((sum, t) => sum + t.amount, 0);
+
+      if (selectedDetailCategory === 'അമ്പ് പിരിവ്') {
+        const balanceDue = Math.max(0, AMBU_TARGET - totalPaid);
+        const pct = Math.min(100, Math.round((totalPaid / AMBU_TARGET) * 100));
+        summaryBox.innerHTML = `
+          <div class="due-grid">
+            <div><div class="due-label">ആകെ തുക</div><div class="due-val">₹${AMBU_TARGET.toLocaleString('en-IN')}</div></div>
+            <div><div class="due-label">തന്നത്</div><div class="due-val txt-green">₹${totalPaid.toLocaleString('en-IN')}</div></div>
+            <div><div class="due-label">ഇനി ബാക്കി</div><div class="due-val ${balanceDue > 0 ? 'txt-red' : 'txt-green'}">₹${balanceDue.toLocaleString('en-IN')}</div></div>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;"></div></div>
+          <div style="text-align:center;">
+            ${balanceDue === 0
+              ? '<span class="status-pill status-paid">പൂർണ്ണമായി അടച്ചു ✓</span>'
+              : `<span class="status-pill status-pending">${pct}% അടച്ചു • ബാക്കി ₹${balanceDue.toLocaleString('en-IN')}</span>`}
+          </div>
+        `;
+      } else if (selectedDetailCategory === 'മരണഫണ്ട്') {
+        const totalDeaths = getMaranaDeathCountForFamily(selectedFamily);
+        const expectedTotal = totalDeaths * MARANA_PER_DEATH;
+        const balanceDue = Math.max(0, expectedTotal - totalPaid);
+        summaryBox.innerHTML = `
+          <div class="due-grid">
+            <div><div class="due-label">തരേണ്ടത് (${totalDeaths} × ₹20)</div><div class="due-val">₹${expectedTotal.toLocaleString('en-IN')}</div></div>
+            <div><div class="due-label">തന്നത്</div><div class="due-val txt-green">₹${totalPaid.toLocaleString('en-IN')}</div></div>
+            <div><div class="due-label">ബാക്കി</div><div class="due-val ${balanceDue > 0 ? 'txt-red' : 'txt-green'}">₹${balanceDue.toLocaleString('en-IN')}</div></div>
+          </div>
+        `;
+      } else if (selectedDetailCategory === 'ദശാംശം') {
+        const now = new Date();
+        const currentMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const paidThisMonth = matching.filter(t => t.type === 'Income' && t.date && t.date.startsWith(currentMonthPrefix)).reduce((sum, t) => sum + t.amount, 0);
+        const isMonthPaid = paidThisMonth >= SHATHASHAM_MONTHLY_MIN;
+        summaryBox.innerHTML = `
+          <div class="due-grid" style="grid-template-columns: 1fr 1fr;">
+            <div><div class="due-label">ഈ മാസം തന്നത് (മിനിമം ₹10)</div><div class="due-val ${isMonthPaid ? 'txt-green' : 'txt-red'}">₹${paidThisMonth.toLocaleString('en-IN')}</div></div>
+            <div><div class="due-label">ആകെ തന്നത്</div><div class="due-val txt-green">₹${totalPaid.toLocaleString('en-IN')}</div></div>
+          </div>
+          <div style="text-align:center;">
+            ${isMonthPaid
+              ? '<span class="status-pill status-paid">ഈ മാസം അടച്ചു ✓</span>'
+              : `<span class="status-pill status-pending">ഈ മാസം ബാക്കി (മിനിമം ₹${SHATHASHAM_MONTHLY_MIN})</span>`}
+          </div>
+        `;
+      } else {
+        summaryBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:13px; font-weight:700;">പലിശ പിരിവ് (${matching.length} എൻട്രികൾ)</span>
+            <span class="due-val txt-green">ആകെ: ₹${totalPaid.toLocaleString('en-IN')}</span>
+          </div>
+        `;
+      }
+
+      if (matching.length === 0) {
+        listEl.innerHTML = `<div class="loader"><b>${escapeHtml(selectedDetailCategory)}</b> വിഭാഗത്തിൽ ഈ കുടുംബത്തിന്റെ ഇടപാടുകൾ ഒന്നുമില്ല.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = matching.map(t => {
+        const isInc = t.type === 'Income';
+        const syncBadge = t.isPendingSync ? '<span class="badge-pending-sync">സിങ്ക് ചെയ്യാനുണ്ട്</span>' : '';
+        return `
+          <div class="tx-item">
+            <div>
+              <div class="tx-family">${formatDisplayDate(t.date)}${syncBadge}</div>
+              <div class="tx-meta">${isInc ? 'വരവ് (Income)' : 'ചെലവ് (Expense)'}${t.remarks ? ' • ' + escapeHtml(t.remarks) : ''}</div>
+            </div>
+            <div class="tx-right">
+              <div class="tx-amt ${isInc ? 'txt-green' : 'txt-red'}">${isInc ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}</div>
+              ${!t.isPendingSync ? `<button type="button" class="icon-btn edit" title="എഡിറ്റ് ചെയ്യുക" onclick="openEditModal(${t.rowNumber})">✏️</button>` : ''}
+              ${!t.isPendingSync ? `<button type="button" class="icon-btn del" title="നീക്കം ചെയ്യുക" onclick="removeTx(${t.rowNumber})">🗑</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectPendingCategory(cat, btn) {
+      selectedPendingCategory = cat;
+      document.querySelectorAll('#pendingCategoryPills .pill-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderPendingList();
+    }
+
+    function renderPendingList() {
+      const families = getActiveFamilies();
+      const banner = document.getElementById('pendingBanner');
+      const listEl = document.getElementById('pendingList');
+      const pendingItems = [];
+
+      if (selectedPendingCategory === 'ദശാംശം') {
+        const now = new Date();
+        const monthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        families.forEach(f => {
+          const fKey = normalizeFamilyName(f);
+          const paid = allTransactions.filter(t => t.type === 'Income' && normalizeFamilyName(t.family) === fKey && normalizeCategory(t.category) === 'ദശാംശം' && t.date && t.date.startsWith(monthPrefix)).reduce((s, t) => s + t.amount, 0);
+          if (paid < SHATHASHAM_MONTHLY_MIN) {
+            pendingItems.push({ family: f, meta: `ഈ മാസം തന്നത്: ₹${paid}`, due: SHATHASHAM_MONTHLY_MIN - paid });
+          }
+        });
+      } else if (selectedPendingCategory === 'അമ്പ് പിരിവ്') {
+        families.forEach(f => {
+          const fKey = normalizeFamilyName(f);
+          const paid = allTransactions.filter(t => t.type === 'Income' && normalizeFamilyName(t.family) === fKey && normalizeCategory(t.category) === 'അമ്പ് പിരിവ്').reduce((s, t) => s + t.amount, 0);
+          const due = AMBU_TARGET - paid;
+          if (due > 0) pendingItems.push({ family: f, meta: `തന്നത്: ₹${paid.toLocaleString('en-IN')} / ₹${AMBU_TARGET.toLocaleString('en-IN')}`, due: due });
+        });
+      } else if (selectedPendingCategory === 'മരണഫണ്ട്') {
+        families.forEach(f => {
+          const fKey = normalizeFamilyName(f);
+          const totalDeaths = getMaranaDeathCountForFamily(f);
+          const expected = totalDeaths * MARANA_PER_DEATH;
+          const paid = allTransactions.filter(t => t.type === 'Income' && normalizeFamilyName(t.family) === fKey && normalizeCategory(t.category) === 'മരണഫണ്ട്').reduce((s, t) => s + t.amount, 0);
+          const due = expected - paid;
+          if (due > 0) pendingItems.push({ family: f, meta: `തന്നത്: ₹${paid.toLocaleString('en-IN')} / ₹${expected.toLocaleString('en-IN')} (${totalDeaths} × ₹20)`, due: due });
+        });
+      } else {
+        const loanExpenses = allTransactions.filter(t => t.type === 'Expense' && normalizeCategory(t.category) === 'പലിശ പിരിവ്');
+        const loanNames = [...new Set(loanExpenses.map(t => t.family).filter(Boolean))];
+        loanNames.forEach(name => {
+          const nKey = normalizeFamilyName(name);
+          const loanGiven = loanExpenses.filter(t => normalizeFamilyName(t.family) === nKey).reduce((s, t) => s + t.amount, 0);
+          const paidBack = allTransactions.filter(t => t.type === 'Income' && normalizeFamilyName(t.family) === nKey && normalizeCategory(t.category) === 'പലിശ പിരിവ്').reduce((s, t) => s + t.amount, 0);
+          pendingItems.push({ family: name, meta: `നൽകിയത്: ₹${loanGiven.toLocaleString('en-IN')} • തിരിച്ചു തന്നത്: ₹${paidBack.toLocaleString('en-IN')}`, due: Math.max(0, loanGiven - paidBack) });
+        });
+      }
+
+      const totalPendingAmt = pendingItems.reduce((s, item) => s + item.due, 0);
+      if (pendingItems.length === 0) {
+        banner.className = 'pending-banner all-clear';
+        banner.innerHTML = `<span>${selectedPendingCategory}: കുടിശ്ശിക ഒന്നുമില്ല!</span><span>✓</span>`;
+        listEl.innerHTML = `<div class="loader"><b>${selectedPendingCategory}</b> വിഭാഗത്തിൽ പൈസ തരാനുള്ളവരില്ല.</div>`;
+        return;
+      }
+
+      banner.className = 'pending-banner';
+      banner.innerHTML = `<span>തരാനുള്ളവർ: ${pendingItems.length} കുടുംബങ്ങൾ</span><span>ബാക്കി: ₹${totalPendingAmt.toLocaleString('en-IN')}</span>`;
+
+      listEl.innerHTML = pendingItems.map(item => `
+        <div class="family-row" onclick="openPendingFamily('${escapeJs(item.family)}', '${escapeJs(selectedPendingCategory)}')">
+          <div>
+            <div class="tx-family">${escapeHtml(item.family)}</div>
+            <div class="tx-meta">${escapeHtml(item.meta)}</div>
+          </div>
+          <div class="tx-amt txt-red">₹${item.due.toLocaleString('en-IN')}</div>
+        </div>
+      `).join('');
+    }
+
+    function openPendingFamily(familyName, category) {
+      selectedDetailCategory = category;
+      document.querySelectorAll('#detailCategoryPills .pill-btn').forEach(b => {
+        b.classList.toggle('active', b.textContent.trim() === category);
+      });
+      openFamilyDetail(familyName);
+    }
+
+    function setEntryType(type) {
+      document.getElementById('entryType').value = type;
+      const isInc = type === 'Income';
+      const isEdit = Boolean(document.getElementById('editRowNumber').value);
+      document.getElementById('toggleIncomeBtn').className = 'type-btn' + (isInc ? ' active-inc' : '');
+      document.getElementById('toggleExpenseBtn').className = 'type-btn' + (!isInc ? ' active-exp' : '');
+      document.getElementById('familyLabel').innerText = isInc ? 'കുടുംബത്തിന്റെ പേര്' : 'ആർക്ക് / എന്തിലേക്ക് നൽകി';
+      document.getElementById('entryFamily').placeholder = isInc ? 'കുടുംബത്തിന്റെ പേര് തിരഞ്ഞെടുക്കുക' : 'ഉദാ: പള്ളിയിലേക്കുള്ളത് / റീത്ത് / മേതാവി';
+      const saveBtn = document.getElementById('saveBtn');
+      saveBtn.className = 'btn ' + (isInc ? 'btn-income' : 'btn-expense');
+      saveBtn.innerText = isEdit ? 'മാറ്റങ്ങൾ സേവ് ചെയ്യുക' : (isInc ? 'വരവ് സേവ് ചെയ്യുക' : 'ചെലവ് സേവ് ചെയ്യുക');
+    }
+
+    function openModal(type) {
+      cancelPendingDelete();
+      document.getElementById('editRowNumber').value = '';
+      document.getElementById('modalTitle').innerText = 'വരവ് / ചെലവ് ചേർക്കുക';
+      setEntryType(type || 'Income');
+      document.getElementById('entryCategory').value = 'ദശാംശം';
+      document.getElementById('entryFamily').value = '';
+      document.getElementById('entryDate').valueAsDate = new Date();
+      document.getElementById('entryAmount').value = '';
+      document.getElementById('entryRemarks').value = '';
+      document.getElementById('saveBtn').disabled = false;
+      const card = document.getElementById('entryInlineCard');
+      if (card) {
+        card.classList.remove('hidden');
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function openEditModal(rowNumber) {
+      const tx = allTransactions.find(t => t.rowNumber === rowNumber);
+      if (!tx) return;
+      cancelPendingDelete();
+      document.getElementById('editRowNumber').value = String(tx.rowNumber);
+      document.getElementById('modalTitle').innerText = 'എൻട്രി എഡിറ്റ് ചെയ്യുക';
+      setEntryType(tx.type === 'Expense' ? 'Expense' : 'Income');
+      document.getElementById('entryCategory').value = normalizeCategory(tx.category);
+      document.getElementById('entryFamily').value = tx.family || '';
+      document.getElementById('entryDate').value = tx.date || '';
+      document.getElementById('entryAmount').value = tx.amount || '';
+      document.getElementById('entryRemarks').value = tx.remarks || '';
+      document.getElementById('saveBtn').disabled = false;
+      const card = document.getElementById('entryInlineCard');
+      if (card) {
+        card.classList.remove('hidden');
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function closeModal() {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      const btn = document.getElementById('saveBtn');
+      if (btn) btn.disabled = false;
+      const card = document.getElementById('entryInlineCard');
+      if (card) card.classList.add('hidden');
+    }
+
+    async function submitEntry() {
+      const editRowNum = document.getElementById('editRowNumber').value;
+
+      const payload = {
+        rowNumber: editRowNum ? Number(editRowNum) : null,
+        type: document.getElementById('entryType').value,
+        category: document.getElementById('entryCategory').value,
+        family: document.getElementById('entryFamily').value.trim(),
+        date: document.getElementById('entryDate').value,
+        amount: Number(document.getElementById('entryAmount').value),
+        remarks: document.getElementById('entryRemarks').value.trim()
+      };
+
+      if (!payload.family || !payload.amount || !payload.date) {
+        showInlineAlert('ദയവായി തീയതി, കുടുംബത്തിന്റെ പേര്, തുക എന്നിവ നൽകുക.', false);
+        return;
+      }
+
+      document.getElementById('editRowNumber').value = '';
+      closeModal();
+
+      if (!navigator.onLine) {
+        const queue = getOfflineQueue();
+        if (editRowNum) {
+          queue.push({ action: 'update', payload: payload });
+          const idx = allTransactions.findIndex(t => t.rowNumber === payload.rowNumber);
+          if (idx !== -1) allTransactions[idx] = { ...allTransactions[idx], ...payload, isPendingSync: true };
+        } else {
+          queue.push({ action: 'add', payload: payload });
+          allTransactions.push({ ...payload, rowNumber: Date.now(), isPendingSync: true });
+        }
+        saveOfflineQueue(queue);
+        saveLocalCache(allTransactions);
+        refreshAllViews();
+        showInlineAlert('ഓഫ്‌ലൈനിൽ സേവ് ചെയ്തു.', true);
+        return;
+      }
+
+      try {
+        showInlineAlert(editRowNum ? 'മാറ്റങ്ങൾ സേവ് ചെയ്യുന്നു...' : 'സേവ് ചെയ്യുന്നു...', true);
+        const updatedData = await apiPost(editRowNum ? 'updateTx' : 'addTx', { payload: payload });
+        if (updatedData && updatedData.error) {
+          showInlineAlert('പിശക്: ' + updatedData.error, false);
+          return;
+        }
+        allTransactions = Array.isArray(updatedData) ? updatedData : [];
+        saveLocalCache(allTransactions);
+        refreshAllViews();
+        showInlineAlert('അപ്‌ഡേറ്റ് ആയി!', true);
+      } catch (err) {
+        const queue = getOfflineQueue();
+        queue.push({ action: editRowNum ? 'update' : 'add', payload: payload });
+        saveOfflineQueue(queue);
+        if (!editRowNum) {
+          allTransactions.push({ ...payload, rowNumber: Date.now(), isPendingSync: true });
+          saveLocalCache(allTransactions);
+          refreshAllViews();
+        }
+        showInlineAlert('ഓഫ്‌ലൈനിൽ ക്യൂ ചെയ്തു.', true);
+      }
+    }
+
+    function removeTx(rowNumber) {
+      askInlineDelete('tx', rowNumber, 'ഈ എൻട്രി Google Sheet-ൽ നിന്ന് നീക്കം ചെയ്യണോ?');
+    }
+
+    async function performTxDelete(rowNumber) {
+      if (!navigator.onLine) {
+        const queue = getOfflineQueue();
+        queue.push({ action: 'delete', rowNumber: rowNumber });
+        saveOfflineQueue(queue);
+        allTransactions = allTransactions.filter(t => t.rowNumber !== rowNumber);
+        saveLocalCache(allTransactions);
+        refreshAllViews();
+        return;
+      }
+
+      try {
+        const updatedData = await apiPost('deleteTx', { rowNumber: rowNumber });
+        allTransactions = Array.isArray(updatedData) ? updatedData : [];
+        saveLocalCache(allTransactions);
+        refreshAllViews();
+        showInlineAlert('നീക്കം ചെയ്തു!', true);
+      } catch (err) {
+        showInlineAlert('നീക്കം ചെയ്യുന്നതിൽ പിശക്.', false);
+      }
+    }
+
+    function switchPage(page, btn) {
+      activePage = page;
+      closeModal();
+      closeTallyModal();
+      cancelPendingDelete();
+      hideInlineAlert();
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('pageTally').classList.toggle('hidden', page !== 'tally');
+      document.getElementById('pageBalance').classList.toggle('hidden', page !== 'balance');
+      document.getElementById('pageFamilies').classList.toggle('hidden', page !== 'families');
+      document.getElementById('pagePending').classList.toggle('hidden', page !== 'pending');
+      document.getElementById('pageFamilyDetail').classList.add('hidden');
+      if (page === 'families') selectedFamily = '';
+      if (page === 'pending') renderPendingList();
+      if (page === 'tally') loadTallyData(false);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function escapeJs(str) {
+      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
