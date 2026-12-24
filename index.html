@@ -1293,8 +1293,8 @@
             </div>
             <div class="tx-right">
               <div class="tx-amt ${isInc ? 'txt-green' : 'txt-red'}">${isInc ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}</div>
-              ${!t.isPendingSync ? `<button type="button" class="icon-btn edit" title="എഡിറ്റ് ചെയ്യുക" onclick="openEditModal(${t.rowNumber})">✏️</button>` : ''}
-              ${!t.isPendingSync ? `<button type="button" class="icon-btn del" title="നീക്കം ചെയ്യുക" onclick="removeTx(${t.rowNumber})">🗑</button>` : ''}
+              <button type="button" class="icon-btn edit" title="എഡിറ്റ് ചെയ്യുക" onclick="openEditModal(${t.rowNumber})">✏️</button>
+              <button type="button" class="icon-btn del" title="നീക്കം ചെയ്യുക" onclick="removeTx(${t.rowNumber})">🗑</button>
             </div>
           </div>
         `;
@@ -1466,8 +1466,8 @@
             </div>
             <div class="tx-right">
               <div class="tx-amt ${isInc ? 'txt-green' : 'txt-red'}">${isInc ? '+' : '-'}₹${t.amount.toLocaleString('en-IN')}</div>
-              ${!t.isPendingSync ? `<button type="button" class="icon-btn edit" title="എഡിറ്റ് ചെയ്യുക" onclick="openEditModal(${t.rowNumber})">✏️</button>` : ''}
-              ${!t.isPendingSync ? `<button type="button" class="icon-btn del" title="നീക്കം ചെയ്യുക" onclick="removeTx(${t.rowNumber})">🗑</button>` : ''}
+              <button type="button" class="icon-btn edit" title="എഡിറ്റ് ചെയ്യുക" onclick="openEditModal(${t.rowNumber})">✏️</button>
+              <button type="button" class="icon-btn del" title="നീക്കം ചെയ്യുക" onclick="removeTx(${t.rowNumber})">🗑</button>
             </div>
           </div>
         `;
@@ -1637,12 +1637,26 @@
       if (!navigator.onLine) {
         const queue = getOfflineQueue();
         if (editRowNum) {
-          queue.push({ action: 'update', payload: payload });
-          const idx = allTransactions.findIndex(t => t.rowNumber === payload.rowNumber);
-          if (idx !== -1) allTransactions[idx] = { ...allTransactions[idx], ...payload, isPendingSync: true };
+          const rNum = Number(editRowNum);
+          const idx = allTransactions.findIndex(t => t.rowNumber === rNum);
+          if (idx !== -1) {
+            const isPendingAdd = Boolean(allTransactions[idx].isPendingSync);
+            allTransactions[idx] = { ...allTransactions[idx], ...payload, isPendingSync: true };
+
+            if (isPendingAdd) {
+              const qIdx = queue.findIndex(q => q.action === 'add' && q.payload && q.payload.rowNumber === rNum);
+              if (qIdx !== -1) {
+                queue[qIdx].payload = { ...payload, rowNumber: rNum };
+              }
+            } else {
+              queue.push({ action: 'update', payload: payload });
+            }
+          }
         } else {
-          queue.push({ action: 'add', payload: payload });
-          allTransactions.push({ ...payload, rowNumber: Date.now(), isPendingSync: true });
+          const tempId = Date.now();
+          const newPayload = { ...payload, rowNumber: tempId };
+          queue.push({ action: 'add', payload: newPayload });
+          allTransactions.push({ ...newPayload, isPendingSync: true });
         }
         saveOfflineQueue(queue);
         saveLocalCache(allTransactions);
@@ -1664,13 +1678,17 @@
         showInlineAlert('അപ്‌ഡേറ്റ് ആയി!', true);
       } catch (err) {
         const queue = getOfflineQueue();
-        queue.push({ action: editRowNum ? 'update' : 'add', payload: payload });
-        saveOfflineQueue(queue);
-        if (!editRowNum) {
-          allTransactions.push({ ...payload, rowNumber: Date.now(), isPendingSync: true });
+        if (editRowNum) {
+          queue.push({ action: 'update', payload: payload });
+        } else {
+          const tempId = Date.now();
+          const newPayload = { ...payload, rowNumber: tempId };
+          queue.push({ action: 'add', payload: newPayload });
+          allTransactions.push({ ...newPayload, isPendingSync: true });
           saveLocalCache(allTransactions);
           refreshAllViews();
         }
+        saveOfflineQueue(queue);
         showInlineAlert('ഓഫ്‌ലൈനിൽ ക്യൂ ചെയ്തു.', true);
       }
     }
@@ -1681,12 +1699,20 @@
 
     async function performTxDelete(rowNumber) {
       if (!navigator.onLine) {
-        const queue = getOfflineQueue();
-        queue.push({ action: 'delete', rowNumber: rowNumber });
+        let queue = getOfflineQueue();
+        const target = allTransactions.find(t => t.rowNumber === rowNumber);
+
+        if (target && target.isPendingSync) {
+          queue = queue.filter(q => !(q.action === 'add' && q.payload && q.payload.rowNumber === rowNumber));
+        } else {
+          queue.push({ action: 'delete', rowNumber: rowNumber });
+        }
+
         saveOfflineQueue(queue);
         allTransactions = allTransactions.filter(t => t.rowNumber !== rowNumber);
         saveLocalCache(allTransactions);
         refreshAllViews();
+        showInlineAlert('ഓഫ്‌ലൈനിൽ നീക്കം ചെയ്തു.', true);
         return;
       }
 
