@@ -516,19 +516,20 @@
         .sort((a, b) => {
           const cmp = (a.date || '').localeCompare(b.date || '');
           if (cmp !== 0) return cmp;
-          // Same day: loan given (Expense) before repayment (Income)
           if (a.type !== b.type) return a.type === 'Expense' ? -1 : 1;
           return (a.rowNumber || 0) - (b.rowNumber || 0);
         });
 
       const today = new Date();
       today.setHours(0, 0, 0, 0);
+      const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
       let principal = 0;
       let accruedInterest = 0;
       let totalLoanGiven = 0;
       let totalRepaid = 0;
       let totalInterestAccrued = 0;
+      let firstLoanDate = '';
       let lastDate = null;
 
       txs.forEach(t => {
@@ -545,12 +546,12 @@
 
         const amt = Number(t.amount) || 0;
         if (t.type === 'Expense') {
+          if (!firstLoanDate && t.date) firstLoanDate = t.date;
           principal += amt;
           totalLoanGiven += amt;
         } else if (t.type === 'Income') {
           totalRepaid += amt;
           let remaining = amt;
-          // First pay accrued interest, then reduce principal
           if (accruedInterest > 0) {
             const payInt = Math.min(remaining, accruedInterest);
             accruedInterest -= payInt;
@@ -562,7 +563,12 @@
         }
       });
 
-      // Accrue interest from last transaction date up to today
+      let totalDaysFromFirstLoan = 0;
+      if (firstLoanDate) {
+        const fDate = parseIsoDateLocal(firstLoanDate);
+        if (fDate) totalDaysFromFirstLoan = diffDays(fDate, today);
+      }
+
       if (lastDate && principal > 0) {
         const days = diffDays(lastDate, today);
         if (days > 0) {
@@ -574,13 +580,19 @@
 
       const rPrincipal = Math.round(principal);
       const rInterest = Math.round(accruedInterest);
+      const monthlyInterest = Math.round(rPrincipal * INTEREST_MONTHLY_RATE / 100);
+
       return {
         principal: rPrincipal,
+        monthlyInterest: monthlyInterest,
         interest: rInterest,
         totalDue: rPrincipal + rInterest,
         totalLoanGiven: Math.round(totalLoanGiven),
         totalRepaid: Math.round(totalRepaid),
         totalInterestAccrued: Math.round(totalInterestAccrued),
+        firstLoanDate: firstLoanDate,
+        todayIso: todayIso,
+        totalDays: totalDaysFromFirstLoan,
         txCount: txs.length
       };
     }
@@ -1537,16 +1549,37 @@
         `;
       } else {
         const info = calculateInterestDetails(selectedFamily);
+        const dateRangeHtml = info.firstLoanDate
+          ? `<div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:8px; padding-top:6px; border-top:1px dashed var(--border);">
+               <span>വാങ്ങിയ തീയതി: <b>${formatDisplayDate(info.firstLoanDate)}</b></span>
+               <span>ഇതുവരെ: <b>${info.totalDays} ദിവസം</b> (${formatDisplayDate(info.todayIso)})</span>
+             </div>`
+          : '';
+
         summaryBox.innerHTML = `
-          <div class="due-grid">
-            <div><div class="due-label">ബാക്കി മുതൽ</div><div class="due-val">₹${info.principal.toLocaleString('en-IN')}</div></div>
-            <div><div class="due-label">ബാക്കി പലിശ (3%)</div><div class="due-val txt-amber">₹${info.interest.toLocaleString('en-IN')}</div></div>
-            <div><div class="due-label">ആകെ തരാനുള്ളത്</div><div class="due-val ${info.totalDue > 0 ? 'txt-red' : 'txt-green'}">₹${info.totalDue.toLocaleString('en-IN')}</div></div>
+          <div class="due-grid" style="grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:10px;">
+            <div>
+              <div class="due-label">വാങ്ങിയ മുതൽ (ബാക്കി)</div>
+              <div class="due-val">₹${info.principal.toLocaleString('en-IN')}</div>
+            </div>
+            <div>
+              <div class="due-label">ഒരു മാസത്തെ പലിശ (3%)</div>
+              <div class="due-val txt-amber">₹${info.monthlyInterest.toLocaleString('en-IN')}</div>
+            </div>
+            <div>
+              <div class="due-label">മൊത്തം പലിശ (ഇതുവരെ)</div>
+              <div class="due-val txt-amber">₹${info.interest.toLocaleString('en-IN')}</div>
+            </div>
+            <div>
+              <div class="due-label">തിരിച്ചടയ്ക്കേണ്ട ആകെ തുക</div>
+              <div class="due-val ${info.totalDue > 0 ? 'txt-red' : 'txt-green'}">₹${info.totalDue.toLocaleString('en-IN')}</div>
+            </div>
           </div>
-          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:8px; padding-top:6px; border-top:1px dashed var(--border);">
-            <span>നൽകിയത്: ₹${info.totalLoanGiven.toLocaleString('en-IN')}</span>
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); padding-top:6px; border-top:1px dashed var(--border);">
+            <span>ആകെ നൽകിയത്: ₹${info.totalLoanGiven.toLocaleString('en-IN')}</span>
             <span>തിരിച്ചടച്ചത്: ₹${info.totalRepaid.toLocaleString('en-IN')}</span>
           </div>
+          ${dateRangeHtml}
           <div style="text-align:center;">
             ${info.totalDue === 0
               ? (info.totalLoanGiven > 0 ? '<span class="status-pill status-paid">പൂർണ്ണമായി അടച്ചു ✓</span>' : '')
@@ -1626,7 +1659,7 @@
           if (info.totalDue > 0) {
             pendingItems.push({
               family: name,
-              meta: `മുതൽ: ₹${info.principal.toLocaleString('en-IN')} • പലിശ: ₹${info.interest.toLocaleString('en-IN')}`,
+              meta: `മുതൽ: ₹${info.principal.toLocaleString('en-IN')} • മാസപ്പലിശ: ₹${info.monthlyInterest.toLocaleString('en-IN')} • ആകെ പലിശ: ₹${info.interest.toLocaleString('en-IN')}`,
               due: info.totalDue
             });
           }
