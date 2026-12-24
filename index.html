@@ -436,6 +436,9 @@
     const MARANA_PER_DEATH = 20;
     const SHATHASHAM_MONTHLY_MIN = 10;
 
+    // പലിശ പിരിവ്: 100 രൂപയ്ക്ക് 3 രൂപ (മാസപ്പലിശ 3%, 30 ദിവസം ഒരു മാസം)
+    const INTEREST_MONTHLY_RATE = 3;
+
     // മെയ് 2026-ന് മുൻപുള്ള ഓപ്പണിംഗ് ബാലൻസ്
     const TALLY_OPENING_BANK = 1246;
     const TALLY_OPENING_CASH = 535;
@@ -490,6 +493,97 @@
     const FAMILY_JOIN_DATES = {
       "താണിക്കൽ ഫ്രാങ്ക്ലിൻ": "2026-11-01"
     };
+
+    /* ================= DAILY REDUCING BALANCE INTEREST HELPER ================= */
+    function parseIsoDateLocal(iso) {
+      if (!iso || !iso.includes('-')) return null;
+      const p = iso.split('-');
+      return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    }
+
+    function diffDays(dateA, dateB) {
+      if (!dateA || !dateB) return 0;
+      const ms = dateB.getTime() - dateA.getTime();
+      const days = Math.floor(ms / (1000 * 60 * 60 * 24));
+      return days > 0 ? days : 0;
+    }
+
+    function calculateInterestDetails(familyName) {
+      const fKey = normalizeFamilyName(familyName);
+      const txs = allTransactions
+        .filter(t => normalizeFamilyName(t.family) === fKey && normalizeCategory(t.category) === 'പലിശ പിരിവ്')
+        .slice()
+        .sort((a, b) => {
+          const cmp = (a.date || '').localeCompare(b.date || '');
+          if (cmp !== 0) return cmp;
+          // Same day: loan given (Expense) before repayment (Income)
+          if (a.type !== b.type) return a.type === 'Expense' ? -1 : 1;
+          return (a.rowNumber || 0) - (b.rowNumber || 0);
+        });
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      let principal = 0;
+      let accruedInterest = 0;
+      let totalLoanGiven = 0;
+      let totalRepaid = 0;
+      let totalInterestAccrued = 0;
+      let lastDate = null;
+
+      txs.forEach(t => {
+        const txDate = parseIsoDateLocal(t.date);
+        if (lastDate && txDate && principal > 0) {
+          const days = diffDays(lastDate, txDate);
+          if (days > 0) {
+            const interest = (principal * INTEREST_MONTHLY_RATE / 100) * (days / 30);
+            accruedInterest += interest;
+            totalInterestAccrued += interest;
+          }
+        }
+        if (txDate) lastDate = txDate;
+
+        const amt = Number(t.amount) || 0;
+        if (t.type === 'Expense') {
+          principal += amt;
+          totalLoanGiven += amt;
+        } else if (t.type === 'Income') {
+          totalRepaid += amt;
+          let remaining = amt;
+          // First pay accrued interest, then reduce principal
+          if (accruedInterest > 0) {
+            const payInt = Math.min(remaining, accruedInterest);
+            accruedInterest -= payInt;
+            remaining -= payInt;
+          }
+          if (remaining > 0) {
+            principal = Math.max(0, principal - remaining);
+          }
+        }
+      });
+
+      // Accrue interest from last transaction date up to today
+      if (lastDate && principal > 0) {
+        const days = diffDays(lastDate, today);
+        if (days > 0) {
+          const interest = (principal * INTEREST_MONTHLY_RATE / 100) * (days / 30);
+          accruedInterest += interest;
+          totalInterestAccrued += interest;
+        }
+      }
+
+      const rPrincipal = Math.round(principal);
+      const rInterest = Math.round(accruedInterest);
+      return {
+        principal: rPrincipal,
+        interest: rInterest,
+        totalDue: rPrincipal + rInterest,
+        totalLoanGiven: Math.round(totalLoanGiven),
+        totalRepaid: Math.round(totalRepaid),
+        totalInterestAccrued: Math.round(totalInterestAccrued),
+        txCount: txs.length
+      };
+    }
 
     /* ================= FETCH API HELPERS ================= */
     async function apiGet(action) {
@@ -1442,10 +1536,21 @@
           </div>
         `;
       } else {
+        const info = calculateInterestDetails(selectedFamily);
         summaryBox.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:13px; font-weight:700;">പലിശ പിരിവ് (${matching.length} എൻട്രികൾ)</span>
-            <span class="due-val txt-green">ആകെ: ₹${totalPaid.toLocaleString('en-IN')}</span>
+          <div class="due-grid">
+            <div><div class="due-label">ബാക്കി മുതൽ</div><div class="due-val">₹${info.principal.toLocaleString('en-IN')}</div></div>
+            <div><div class="due-label">ബാക്കി പലിശ (3%)</div><div class="due-val txt-amber">₹${info.interest.toLocaleString('en-IN')}</div></div>
+            <div><div class="due-label">ആകെ തരാനുള്ളത്</div><div class="due-val ${info.totalDue > 0 ? 'txt-red' : 'txt-green'}">₹${info.totalDue.toLocaleString('en-IN')}</div></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:8px; padding-top:6px; border-top:1px dashed var(--border);">
+            <span>നൽകിയത്: ₹${info.totalLoanGiven.toLocaleString('en-IN')}</span>
+            <span>തിരിച്ചടച്ചത്: ₹${info.totalRepaid.toLocaleString('en-IN')}</span>
+          </div>
+          <div style="text-align:center;">
+            ${info.totalDue === 0
+              ? (info.totalLoanGiven > 0 ? '<span class="status-pill status-paid">പൂർണ്ണമായി അടച്ചു ✓</span>' : '')
+              : `<span class="status-pill status-pending">ദിവസക്കണക്കിൽ 3% മാസപ്പലിശ (₹100-ന് ₹3)</span>`}
           </div>
         `;
       }
@@ -1517,10 +1622,14 @@
         const loanExpenses = allTransactions.filter(t => t.type === 'Expense' && normalizeCategory(t.category) === 'പലിശ പിരിവ്');
         const loanNames = [...new Set(loanExpenses.map(t => t.family).filter(Boolean))];
         loanNames.forEach(name => {
-          const nKey = normalizeFamilyName(name);
-          const loanGiven = loanExpenses.filter(t => normalizeFamilyName(t.family) === nKey).reduce((s, t) => s + t.amount, 0);
-          const paidBack = allTransactions.filter(t => t.type === 'Income' && normalizeFamilyName(t.family) === nKey && normalizeCategory(t.category) === 'പലിശ പിരിവ്').reduce((s, t) => s + t.amount, 0);
-          pendingItems.push({ family: name, meta: `നൽകിയത്: ₹${loanGiven.toLocaleString('en-IN')} • തിരിച്ചു തന്നത്: ₹${paidBack.toLocaleString('en-IN')}`, due: Math.max(0, loanGiven - paidBack) });
+          const info = calculateInterestDetails(name);
+          if (info.totalDue > 0) {
+            pendingItems.push({
+              family: name,
+              meta: `മുതൽ: ₹${info.principal.toLocaleString('en-IN')} • പലിശ: ₹${info.interest.toLocaleString('en-IN')}`,
+              due: info.totalDue
+            });
+          }
         });
       }
 
