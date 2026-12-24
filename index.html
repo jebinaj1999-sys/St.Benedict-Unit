@@ -1067,6 +1067,25 @@
         const queue = getOfflineQueue();
         queue.push({ action: editRowNum ? 'tally_update' : 'tally_add', payload: payload });
         saveOfflineQueue(queue);
+
+        const newRow = [
+          payload.date,
+          payload.desc,
+          payload.type === 'Income' ? payload.amount : '',
+          payload.type === 'Expense' ? payload.amount : ''
+        ];
+
+        if (editRowNum) {
+          const idx = Number(editRowNum) - 1;
+          if (idx >= 0 && idx < tallyRows.length) {
+            tallyRows[idx] = newRow;
+          }
+        } else {
+          tallyRows.push(newRow);
+        }
+
+        try { localStorage.setItem(TALLY_CACHE_KEY, JSON.stringify(tallyRows)); } catch (err) {}
+        renderTally();
         showInlineAlert('ഓഫ്‌ലൈനിൽ സേവ് ചെയ്തു. നെറ്റ് വരുമ്പോൾ സിങ്ക് ആകും.', true);
         return;
       }
@@ -1096,6 +1115,14 @@
         const queue = getOfflineQueue();
         queue.push({ action: 'tally_delete', rowNumber: rowNumber });
         saveOfflineQueue(queue);
+
+        const idx = Number(rowNumber) - 1;
+        if (idx >= 0 && idx < tallyRows.length) {
+          tallyRows.splice(idx, 1);
+        }
+        try { localStorage.setItem(TALLY_CACHE_KEY, JSON.stringify(tallyRows)); } catch (err) {}
+        renderTally();
+        showInlineAlert('ഓഫ്‌ലൈനിൽ നീക്കം ചെയ്തു. നെറ്റ് വരുമ്പോൾ സിങ്ക് ആകും.', true);
         return;
       }
       try {
